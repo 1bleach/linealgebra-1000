@@ -98,14 +98,39 @@ def detail_to_json(vid):
         "g": roads,
     }
 
+def load_previous():
+    """读上一版 index.json.gz：id -> {t: 更新时间戳, e: 集数, ...}，用来跳过没变的剧集。"""
+    p = os.path.join(OUT, "index.json.gz")
+    if not os.path.exists(p):
+        return {}
+    try:
+        with gzip.open(p, "rb") as f:
+            arr = json.loads(f.read().decode("utf-8"))
+        return {str(x["i"]): x for x in arr}
+    except Exception:
+        return {}
+
 def main():
     os.makedirs(os.path.join(OUT, "d"), exist_ok=True)
+    prev = load_previous()
     rows = fetch_all_rows()
     print(f"collected {len(rows)} rows", flush=True)
+    todo = []
     index = []
+    for r in rows:
+        vid = r.get("vod_id")
+        t = str(r.get("vod_time") or "")
+        old = prev.get(str(vid))
+        detail_path = os.path.join(OUT, "d", f"{vid}.json.gz")
+        if old and old.get("t") and old.get("t") == t and os.path.exists(detail_path):
+            index.append({k: old[k] for k in ("i", "n", "p", "y", "a", "s", "r", "e")} | {"t": t})
+        else:
+            todo.append((vid, t))
+    print(f"skip {len(index)} unchanged, fetch {len(todo)} details", flush=True)
     with ThreadPoolExecutor(max_workers=8) as ex:
-        futs = {ex.submit(detail_to_json, r["vod_id"]): r for r in rows}
+        futs = {ex.submit(detail_to_json, vid): (vid, t) for vid, t in todo}
         for f in as_completed(futs):
+            vid, t = futs[f]
             try:
                 d = f.result()
             except Exception as e:
@@ -116,12 +141,15 @@ def main():
                 index.append({
                     "i": d["i"], "n": d["n"], "p": d["p"], "y": d["y"],
                     "a": d["a"], "s": d["s"], "r": d["r"],
-                    "e": sum(len(g["e"]) for g in d["g"]),
+                    "e": sum(len(g["e"]) for g in d["g"]), "t": t,
                 })
+            elif prev.get(str(vid)):
+                old = prev[str(vid)]
+                index.append({k: old[k] for k in ("i", "n", "p", "y", "a", "s", "r", "e")} | {"t": t or old.get("t", "")})
             with lock:
                 done[0] += 1
                 if done[0] % 200 == 0:
-                    print(f"detail {done[0]}/{len(rows)}", flush=True)
+                    print(f"detail {done[0]}/{len(todo)}", flush=True)
     index.sort(key=lambda x: x["n"])
     write_gz(os.path.join(OUT, "index.json.gz"), index)
     meta = {"updated": time.strftime("%Y-%m-%d %H:%M:%S"), "count": len(index), "source": "girigirilove"}

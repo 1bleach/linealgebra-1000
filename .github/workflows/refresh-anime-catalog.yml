@@ -3,7 +3,7 @@ name: refresh-anime-catalog
 # 每 6 小时把番剧目录和剧集列表重新抓一遍，提交回仓库；Pages 会自动重建
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
