@@ -1,5 +1,5 @@
 /* 离线与二次加载加速：外壳走网络优先+缓存兜底，数据走缓存优先+后台更新 */
-const CACHE = "yykf-v3";
+const CACHE = "yykf-v4";
 const PREFIX = "/linealgebra-1000/anime/";
 
 self.addEventListener("install", () => self.skipWaiting());

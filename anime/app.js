@@ -69,7 +69,33 @@
   }
 
   function show(id) {
+    const cur = $("#playerView");
+    if (cur && !cur.hidden && id !== "playerView") stopVideo();
     for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== id;
+  }
+
+  // 退出播放页就停：暂停 + 断开连接（否则音频还在响、还继续吃 400MB 流量）
+  function stopVideo() {
+    const v = $("#video");
+    if (!v) return;
+    try {
+      if (!v.paused) v.pause();
+      const t = v.currentTime;
+      const k = v.dataset.pos;
+      if (k && t > 20) {
+        const all = safeGet(POS_KEY, {});
+        all[k] = t;
+        safeSet(POS_KEY, all);
+      }
+    } catch {}
+    v.oncanplay = null;
+    v.onended = null;
+    v.ontimeupdate = null;
+    v.onloadedmetadata = null;
+    try {
+      v.removeAttribute("src");
+      v.load();
+    } catch {}
   }
 
   function fmt(n) { return n >= 10000 ? (n / 10000).toFixed(1) + "万" : String(n); }
@@ -333,11 +359,13 @@
     const road = d.g[ri] || d.g[0];
     const ep = road.e[ei] || road.e[0];
     const v = $("#video");
+    if (v.src) { try { v.pause(); } catch {} }
     $("#epLabel").textContent = `${d.n} · ${roadName(road, ri)} · 第 ${ep.n || ei + 1} 集`;
     v.preload = "metadata";
     v.poster = d.p || "";
     v.src = ep.u;
     const k = posKey(d.i, ri, ei);
+    v.dataset.pos = k;
     const positions = safeGet(POS_KEY, {});
     const saved = Number(positions[k] || 0);
     v.onloadedmetadata = () => {
@@ -442,6 +470,11 @@
     window.addEventListener("hashchange", route);
     route();
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopVideo();
+  });
+  window.addEventListener("pagehide", stopVideo);
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   boot();
