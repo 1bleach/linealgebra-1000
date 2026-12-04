@@ -22,7 +22,7 @@
   };
 
   // 本地缓存：老 iPad 每次导航都重新下载+解压 188KB 索引很贵，命中缓存直接跳过网络
-  const CACHE_PREFIX = "yykf.c.";
+  const CACHE_PREFIX = "yykf.c2.";
   function cacheGet(key, ttlMs) {
     try {
       const o = JSON.parse(localStorage.getItem(CACHE_PREFIX + key));
@@ -201,6 +201,10 @@
 
   function buildFilters(bar) {
     bar.innerHTML = "";
+    if (!classCounts().length) {
+      const tip = el("p", "empty", "类型数据还没加载好，下拉刷新一次试试");
+      bar.append(tip);
+    }
     const cls = classCounts().slice(0, 16).map((x) => ({ val: x[0], text: x[0] }));
     bar.append(chipRow("类型", [{ val: "", text: "全部" }, ...cls], "cls"));
     bar.append(chipRow("年份", [{ val: "", text: "全部" }, ...yearList().map((y) => ({ val: y, text: y }))], "year"));
@@ -271,10 +275,21 @@
     });
   }
 
-  async function fetchJson(url, cache = "force-cache") {
+  // 老版本缓存里没有类型列（第 10 位），命中也不能用，否则分类页会是空的
+  function indexUsable(v) {
+    if (!Array.isArray(v) || !v.length) return false;
+    const r = v[0];
+    if (!Array.isArray(r)) return false;
+    const withClass = v.filter((x) => Array.isArray(x) && x.length >= 10 && x[9]).length;
+    return withClass >= v.length * 0.5;
+  }
+
+  async function fetchJson(url, cache = "force-cache", skipLocal = false) {
     const ttl = url.indexOf("index.json.gz") >= 0 ? 6 * 3600e3 : 30 * 864e5;
-    const hit = cacheGet(url, ttl);
-    if (hit !== undefined) return hit;
+    const hit = skipLocal ? undefined : cacheGet(url, ttl);
+    if (hit !== undefined) {
+      if (url.indexOf("index.json.gz") < 0 || indexUsable(hit)) return hit;
+    }
     const r = await fetch(url, { cache });
     if (!r.ok) throw new Error("HTTP " + r.status);
     if (url.endsWith(".gz")) {
@@ -286,6 +301,15 @@
     }
     const data = await r.json();
     cacheSet(url, data);
+    return data;
+  }
+
+  // 目录：本地缓存、SW 缓存、浏览器缓存三层都可能给旧版（没有类型列），发现就当没拿到重取
+  async function loadIndex() {
+    let data = await fetchJson("data/index.json.gz", "no-cache");
+    if (indexUsable(data)) return data;
+    try { localStorage.removeItem(CACHE_PREFIX + "data/index.json.gz"); } catch {}
+    data = await fetchJson("data/index.json.gz", "reload", true);
     return data;
   }
 
@@ -440,7 +464,7 @@
   async function boot() {
     try {
       const [idx, meta] = await Promise.all([
-        fetchJson("data/index.json.gz", "no-cache"),
+        loadIndex(),
         fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null),
       ]);
       state.index = normIndex(idx);
