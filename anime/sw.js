@@ -1,5 +1,5 @@
 /* 离线与二次加载加速：外壳走网络优先+缓存兜底，数据走缓存优先+后台更新 */
-const CACHE = "yykf-v2";
+const CACHE = "yykf-v3";
 const PREFIX = "/linealgebra-1000/anime/";
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -30,18 +30,12 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 外壳（html/js/css/图标）：网络优先，断网或超时才用缓存
+  // 外壳（html/js/css/图标）：有缓存就先给缓存，后台悄悄拉新版；没缓存才等网络
   e.respondWith(
     caches.open(CACHE).then(async (c) => {
-      try {
-        const r = await fetch(req);
-        if (r.ok) c.put(req, r.clone());
-        return r;
-      } catch (err) {
-        const hit = await c.match(req);
-        if (hit) return hit;
-        throw err;
-      }
+      const hit = await c.match(req);
+      const net = fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
+      return hit || net || Promise.reject(new Error("offline"));
     })
   );
 });
