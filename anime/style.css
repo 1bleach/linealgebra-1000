@@ -108,3 +108,13 @@ main{padding:14px 14px 0}
   .hero img{width:150px}
   .actions{justify-content:center}
 }
+
+.filters { display: grid; gap: 6px; margin: 10px 0 4px; }
+.frow { display: flex; gap: 6px; align-items: center; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.frow::-webkit-scrollbar { display: none; }
+.flabel { flex: 0 0 auto; font-size: 12px; color: var(--dim); width: 28px; }
+.chip { flex: 0 0 auto; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--dim); font-size: 13px; line-height: 1.4; }
+.chip.on { color: #0b0e14; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.cls { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.cls a { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--card); color: var(--dim); border: 1px solid var(--line); text-decoration: none; }
+.frow[data-key="cls"] { flex-wrap: wrap; overflow: visible; }

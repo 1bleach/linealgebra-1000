@@ -17,7 +17,7 @@ API = "https://m3u8.girigirilove.com/api.php/Vod/"
 PIC = "https://jpg.girigirilove.com/"
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "data"))
-KEYS = ["i", "n", "p", "y", "a", "s", "r", "e", "t"]
+KEYS = ["i", "n", "p", "y", "a", "s", "r", "e", "t", "k"]
 lock = threading.Lock()
 done = [0]
 
@@ -100,6 +100,7 @@ def detail_to_json(vid):
         "s": str(info.get("vod_score") or ""),
         "r": str(info.get("vod_remarks") or ""),
         "b": (info.get("vod_blurb") or "").strip(),
+        "k": (info.get("vod_class") or "").strip(),
         "c": content[:800],
         "g": roads,
     }
@@ -125,7 +126,7 @@ def load_previous():
 
 def row(d, t):
     return [d["i"], d["n"], d["p"], d["y"], d["a"], d["s"], d["r"],
-            sum(len(g["e"]) for g in d["g"]), t]
+            sum(len(g["e"]) for g in d["g"]), t, d.get("k", "")]
 
 
 def main():
@@ -140,7 +141,7 @@ def main():
         old = prev.get(str(vid))
         detail_path = os.path.join(OUT, "d", f"{vid}.json.gz")
         if old and old.get("t") and old.get("t") == t and os.path.exists(detail_path):
-            index.append([old.get(k, "") for k in KEYS[:8]] + [t])
+            index.append([old.get(k, "") for k in KEYS[:8]] + [t, old.get("k", "")])
         else:
             todo.append((vid, t))
     print(f"skip {len(index)} unchanged, fetch {len(todo)} details", flush=True)

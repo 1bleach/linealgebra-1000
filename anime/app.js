@@ -11,7 +11,8 @@
   const FAV_KEY = "yykf.fav";
   const POS_KEY = "yykf.pos";
 
-  const state = { index: [], meta: null, tab: "hot", shown: PAGE, detail: new Map() };
+  const state = { index: [], meta: null, tab: "hot", shown: PAGE, detail: new Map(), filters: { cls: "", year: "", st: "" } };
+  const META_TEXT = { v: "" };
 
   const safeGet = (k, d) => {
     try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; }
@@ -99,17 +100,98 @@
     return idx;
   }
 
+  // ---------- 分类 ----------
+  const classesOf = (it) => String(it.k || "").split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
+  const isDone = (it) => /完结|已完|全集|完結|全\d+集/i.test(String(it.r || ""));
+
+  function classCounts() {
+    const m = new Map();
+    for (const it of state.index) for (const c of classesOf(it)) m.set(c, (m.get(c) || 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  }
+
+  function yearList() {
+    const m = new Map();
+    for (const it of state.index) {
+      const y = String(it.y || "");
+      if (/^\d{4}$/.test(y)) m.set(y, (m.get(y) || 0) + 1);
+    }
+    return [...m].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map((x) => x[0]);
+  }
+
+  function applyFilters(list) {
+    const f = state.filters;
+    if (!f.cls && !f.year && !f.st) return list;
+    return list.filter((it) => {
+      if (f.cls && !classesOf(it).includes(f.cls)) return false;
+      if (f.year && String(it.y) !== f.year) return false;
+      if (f.st === "done" && !isDone(it)) return false;
+      if (f.st === "air" && isDone(it)) return false;
+      return true;
+    });
+  }
+
+  function chipRow(label, opts, key) {
+    const row = el("div", "frow");
+    row.dataset.key = key;
+    row.append(el("span", "flabel", label));
+    for (const o of opts) {
+      const b = el("button", "chip" + (o.val === state.filters[key] ? " on" : ""), o.text);
+      b.dataset.val = o.val;
+      b.onclick = () => {
+        state.filters[key] = o.val === state.filters[key] ? "" : o.val;
+        state.shown = PAGE;
+        renderHome();
+      };
+      row.append(b);
+    }
+    return row;
+  }
+
+  function buildFilters(bar) {
+    bar.innerHTML = "";
+    const cls = classCounts().slice(0, 16).map((x) => ({ val: x[0], text: x[0] }));
+    bar.append(chipRow("类型", [{ val: "", text: "全部" }, ...cls], "cls"));
+    bar.append(chipRow("年份", [{ val: "", text: "全部" }, ...yearList().map((y) => ({ val: y, text: y }))], "year"));
+    bar.append(chipRow("状态", [
+      { val: "", text: "全部" },
+      { val: "air", text: "连载中" },
+      { val: "done", text: "已完结" },
+    ], "st"));
+  }
+
+  function setMeta(text) {
+    const line = $("#metaLine");
+    if (!META_TEXT.v) META_TEXT.v = line.textContent;
+    line.textContent = text || META_TEXT.v;
+  }
+
   function renderHome() {
     show("homeView");
     const all = sortedForTab();
+    const bar = $("#filterBar");
+    bar.hidden = state.tab !== "cat";
+    if (state.tab === "cat" && bar.dataset.built !== "1") {
+      buildFilters(bar);
+      bar.dataset.built = "1";
+    }
+    if (state.tab === "cat") {
+      // 只刷新选中态，不重建 chips
+      for (const b of bar.querySelectorAll(".frow")) {
+        const key = b.dataset.key;
+        for (const c of b.querySelectorAll(".chip")) c.classList.toggle("on", c.dataset.val === state.filters[key]);
+      }
+    }
     if (state.tab === "fav") {
       renderGrid($("#grid"), all);
       $("#moreWrap").hidden = true;
       if (!all.length) toast("还没有收藏，进详情页点「收藏」");
       return;
     }
-    renderGrid($("#grid"), all.slice(0, state.shown));
-    $("#moreWrap").hidden = all.length <= state.shown;
+    const list = state.tab === "cat" ? applyFilters(all) : all;
+    setMeta(state.tab === "cat" ? `共 ${list.length} 部 · 更新于 ${(state.meta || {}).updated || ""}`.trim() : "");
+    renderGrid($("#grid"), list.slice(0, state.shown));
+    $("#moreWrap").hidden = list.length <= state.shown;
   }
 
   function doSearch(q) {
@@ -127,7 +209,7 @@
   }
 
   // 索引存成数组行（体积小、解析快），这里补回对象形状
-  const IDX_KEYS = ["i", "n", "p", "y", "a", "s", "r", "e", "t"];
+  const IDX_KEYS = ["i", "n", "p", "y", "a", "s", "r", "e", "t", "k"];
   function normIndex(rows) {
     if (!Array.isArray(rows)) return [];
     return rows.map((r) => {
@@ -179,6 +261,13 @@
     $("#dPic").src = d.p;
     $("#dPic").alt = d.n;
     $("#dTags").textContent = [d.y, d.a, d.s ? "评分 " + d.s : "", d.r].filter(Boolean).join(" · ");
+    const clsBox = $("#dCls");
+    clsBox.innerHTML = "";
+    for (const c of classesOf({ k: d.k || (state.index.find((x) => String(x.i) === String(d.i)) || {}).k })) {
+      const a = el("a", null, c);
+      a.href = "#/c/" + encodeURIComponent(c);
+      clsBox.append(a);
+    }
     const desc = (d.c || "").trim();
     $("#dBlurb").textContent = (d.b || "") && !desc.startsWith((d.b || "").slice(0, 12)) ? d.b : "";
     $("#dDesc").textContent = (d.c || "").trim();
@@ -267,14 +356,27 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function syncTabs() {
+    for (const x of document.querySelectorAll(".tab")) x.classList.toggle("active", x.dataset.tab === state.tab);
+  }
+
+  function openClass(cls) {
+    state.tab = "cat";
+    state.filters = { cls, year: "", st: "" };
+    state.shown = PAGE;
+    syncTabs();
+    renderHome();
+  }
+
   function route() {
     const h = location.hash.replace(/^#\/?/, "");
-    const [, kind, a, b] = h.match(/^(?:(s|d|p)\/(.*)$)?/) || [];
+    const [, kind, a, b] = h.match(/^(?:(s|d|p|c)\/(.*)$)?/) || [];
     if (!kind) {
       renderHome();
       return;
     }
     if (kind === "s") { doSearch(decodeURIComponent(a || "")); $("#q").value = decodeURIComponent(a || ""); return; }
+    if (kind === "c") { openClass(decodeURIComponent(a || "")); return; }
     if (kind === "d") { renderDetail(a); return; }
     if (kind === "p") {
       const [id, ri] = a.split(".");
@@ -305,7 +407,7 @@
       if (!t) return;
       state.tab = t.dataset.tab;
       state.shown = PAGE;
-      for (const x of document.querySelectorAll(".tab")) x.classList.toggle("active", x === t);
+      syncTabs();
       renderHome();
     };
     $("#moreBtn").onclick = () => {

@@ -31,8 +31,10 @@
     <nav class="tabs" id="tabs">
       <button class="tab active" data-tab="hot">热门</button>
       <button class="tab" data-tab="new">最近更新</button>
+      <button class="tab" data-tab="cat">分类</button>
       <button class="tab" data-tab="fav">我的收藏</button>
     </nav>
+    <div class="filters" id="filterBar" hidden></div>
     <p id="metaLine">正在加载番剧目录…</p>
     <div class="grid" id="grid"></div>
     <div class="more" id="moreWrap"><button class="ghost" id="moreBtn">加载更多</button></div>
@@ -51,6 +53,7 @@
       <div class="hero-meta">
         <h1 id="dTitle"></h1>
         <p class="tags" id="dTags"></p>
+        <div class="cls" id="dCls"></div>
         <p class="blurb" id="dBlurb"></p>
         <div class="actions">
           <button class="primary" id="playFirst">从第一集开始</button>
