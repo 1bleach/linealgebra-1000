@@ -34,6 +34,31 @@
     try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), v })); } catch {}
   }
 
+
+  // 源站字段很脏：year 偶尔是「2000至90年代」这种范围串，area 实际是「十月」这种季节
+  function fmtYear(y) {
+    const t = String(y || "").trim();
+    if (!t) return "";
+    if (/^\d{4}$/.test(t)) return t;
+    let m = t.match(/^(\d{4})至(\d{2})年代$/);
+    if (m) return m[2] + "年代";
+    m = t.match(/^(\d{4})\s*[-~至到]\s*(\d{4})$/);
+    if (m) return m[1] + "-" + m[2];
+    m = t.match(/^(\d{2})年代$/);
+    if (m) return m[1] + "年代";
+    if (/^\d{4}年?$/.test(t)) return t.replace(/年$/, "");
+    return t.length > 8 ? t.slice(0, 8) : t;
+  }
+
+  const SEASON = { "一月": 1, "二月": 2, "三月": 3, "四月": 4, "五月": 5, "六月": 6, "七月": 7, "八月": 8, "九月": 9, "十月": 10, "十一月": 11, "十二月": 12 };
+  function fmtSeason(a) {
+    const t = String(a || "").trim();
+    if (!t) return "";
+    if (SEASON[t]) return SEASON[t] + "月档";
+    if (/^\d{1,2}月$/.test(t)) return t;
+    return "";
+  }
+
   let toastTimer;
   function toast(msg) {
     const t = $("#toast");
@@ -67,7 +92,7 @@
     const body = el("div", "c-body");
     const name = el("div", "c-name", item.n);
     const sub = el("div", "c-sub");
-    const left = el("span", null, [item.y, item.a].filter(Boolean).join(" · ") || "—");
+    const left = el("span", null, fmtYear(item.y) || "—");
     const right = el("span", "score", item.s || "");
     sub.append(left, right);
     body.append(name, sub);
@@ -260,7 +285,7 @@
     $("#dTitle").textContent = d.n;
     $("#dPic").src = d.p;
     $("#dPic").alt = d.n;
-    $("#dTags").textContent = [d.y, d.a, d.s ? "评分 " + d.s : "", d.r].filter(Boolean).join(" · ");
+    $("#dTags").textContent = [fmtYear(d.y), fmtSeason(d.a), d.s ? "评分 " + d.s : "", d.r].filter(Boolean).join(" · ");
     const clsBox = $("#dCls");
     clsBox.innerHTML = "";
     for (const c of classesOf({ k: d.k || (state.index.find((x) => String(x.i) === String(d.i)) || {}).k })) {
