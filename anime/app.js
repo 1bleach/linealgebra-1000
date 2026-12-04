@@ -7,6 +7,7 @@
     return n;
   };
   const PAGE = 24;
+    const roadName = (r, i) => { const s = String((r && r.s) || "").trim(); return "线路 " + (/^[\x20-\x7e]{1,6}$/.test(s) ? i + 1 : (s || i + 1)); };
   const FAV_KEY = "yykf.fav";
   const POS_KEY = "yykf.pos";
 
@@ -61,8 +62,6 @@
     img.loading = "lazy";
     img.decoding = "async";
     img.referrerPolicy = "no-referrer";
-    img.setAttribute("width", "132");
-    img.setAttribute("height", "176");
     img.addEventListener("error", () => { img.style.opacity = ".25"; });
     const body = el("div", "c-body");
     const name = el("div", "c-name", item.n);
@@ -163,7 +162,8 @@
     $("#dPic").src = d.p;
     $("#dPic").alt = d.n;
     $("#dTags").textContent = [d.y, d.a, d.s ? "评分 " + d.s : "", d.r].filter(Boolean).join(" · ");
-    $("#dBlurb").textContent = d.b || "";
+    const desc = (d.c || "").trim();
+    $("#dBlurb").textContent = (d.b || "") && !desc.startsWith((d.b || "").slice(0, 12)) ? d.b : "";
     $("#dDesc").textContent = (d.c || "").trim();
     const favBtn = $("#favBtn");
     const syncFav = () => {
@@ -184,7 +184,7 @@
     const roads = $("#dRoads");
     roads.innerHTML = "";
     d.g.forEach((road, ri) => {
-      roads.append(el("h3", null, "线路 " + (road.s || ri + 1)));
+      roads.append(el("h3", null, roadName(road, ri)));
       const wrap = el("div", "eps");
       road.e.forEach((ep, ei) => {
         const b = el("button", "ep", ep.n || String(ei + 1));
@@ -202,7 +202,7 @@
     const road = d.g[ri] || d.g[0];
     const ep = road.e[ei] || road.e[0];
     const v = $("#video");
-    $("#epLabel").textContent = `${d.n} · ${road.s || ""} · 第 ${ep.n || ei + 1} 集`;
+    $("#epLabel").textContent = `${d.n} · ${roadName(road, ri)} · 第 ${ep.n || ei + 1} 集`;
     v.preload = "none";
     v.poster = d.p || "";
     v.src = ep.u;

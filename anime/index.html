@@ -1,54 +1,57 @@
-﻿<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>鱼鱼看番</title>
+<meta name="theme-color" content="#0b0e14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="楸奸奔鐪嬬暘">
-<meta name="theme-color" content="#0b0e14">
-<title>楸奸奔鐪嬬暘</title>
+<meta name="apple-mobile-web-app-title" content="鱼鱼看番">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#/"><span class="logo">楸?/span><span class="brand-t">楸奸奔鐪嬬暘</span></a>
+  <a class="brand" href="#/"><span class="logo">番</span><span class="brand-t">鱼鱼看番</span></a>
   <form class="search" id="searchForm" role="search">
-    <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="鎼滅暘鍚嶏紝姣斿 杩涘嚮鐨勫法浜? enterkeyhint="search">
-    <button type="submit" aria-label="鎼滅储">鎼?/button>
+    <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="搜番名，比如 进击的巨人" aria-label="搜索番剧">
+    <button type="submit" aria-label="搜索">搜索</button>
   </form>
 </header>
 
-<main id="view">
+<main>
   <section id="homeView" class="view">
-    <div class="tabs" id="tabs">
-      <button class="tab active" data-tab="hot">鐑棬</button>
-      <button class="tab" data-tab="new">鏈€鏂?/button>
-      <button class="tab" data-tab="fav">鏀惰棌</button>
-    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="hot">热门</button>
+      <button class="tab" data-tab="new">最近更新</button>
+      <button class="tab" data-tab="fav">我的收藏</button>
+    </nav>
+    <p id="metaLine">正在加载番剧目录…</p>
     <div class="grid" id="grid"></div>
-    <div class="more" id="moreWrap"><button id="moreBtn" class="ghost">鍔犺浇鏇村</button></div>
+    <div class="more" id="moreWrap"><button class="ghost" id="moreBtn">加载更多</button></div>
   </section>
 
   <section id="searchView" class="view" hidden>
-    <p class="crumb"><a href="#/">棣栭〉</a> / 鎼滅储 <b id="kw"></b></p>
+    <p class="crumb"><a href="#/">首页</a> / 搜索 <b id="kw"></b></p>
     <div class="grid" id="searchGrid"></div>
-    <p class="empty" id="searchEmpty" hidden>娌℃壘鍒帮紝鎹釜鍏抽敭璇嶈瘯璇?/p>
+    <p class="empty" id="searchEmpty" hidden>没找到，换个词试试</p>
   </section>
 
   <section id="detailView" class="view" hidden>
-    <p class="crumb"><a href="#/">棣栭〉</a> / <span id="dName"></span></p>
+    <p class="crumb"><a href="#/">首页</a> / <span id="dName"></span></p>
     <div class="hero">
-      <img id="dPic" alt="" loading="lazy">
+      <img id="dPic" alt="">
       <div class="hero-meta">
         <h1 id="dTitle"></h1>
         <p class="tags" id="dTags"></p>
         <p class="blurb" id="dBlurb"></p>
         <div class="actions">
-          <button id="playFirst" class="primary">寮€濮嬬湅</button>
-          <button id="favBtn" class="ghost">鏀惰棌</button>
+          <button class="primary" id="playFirst">从第一集开始</button>
+          <button class="ghost" id="favBtn">收藏</button>
         </div>
       </div>
     </div>
@@ -57,12 +60,13 @@
   </section>
 
   <section id="playerView" class="view" hidden>
+    <p class="crumb"><a href="#/">首页</a></p>
     <div class="player-wrap">
       <video id="video" controls playsinline webkit-playsinline preload="none"></video>
       <div class="player-bar">
-        <button id="prevEp" class="ghost">涓婁竴闆?/button>
-        <span id="epLabel" class="ep-label"></span>
-        <button id="nextEp" class="ghost">涓嬩竴闆?/button>
+        <button class="ghost" id="prevEp">上一集</button>
+        <span class="ep-label" id="epLabel"></span>
+        <button class="ghost" id="nextEp">下一集</button>
       </div>
       <div class="player-eps" id="playerEps"></div>
     </div>
@@ -70,12 +74,11 @@
 </main>
 
 <footer class="foot">
-  <p>鏁版嵁姣?6 灏忔椂鏇存柊涓€娆?路 瑙嗛鏉ヨ嚜绗笁鏂圭珯鐐癸紝浠呬緵瀛︿範浜ゆ祦锛岃鏀寔姝ｇ増</p>
-  <p id="metaLine"></p>
+  数据来自公开接口，仅供学习交流，请勿用于商业用途。<br>
+  追番用 Kazumi：<a href="app/Kazumi-2.4.7-arm64-v8a.apk">下载安卓包</a>
 </footer>
 
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>
-
