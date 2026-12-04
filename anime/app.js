@@ -1,0 +1,275 @@
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, txt) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
+  };
+  const PAGE = 24;
+  const FAV_KEY = "yykf.fav";
+  const POS_KEY = "yykf.pos";
+
+  const state = { index: [], meta: null, tab: "hot", shown: PAGE, detail: new Map() };
+
+  const safeGet = (k, d) => {
+    try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; }
+  };
+  const safeSet = (k, v) => {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+  };
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), 2200);
+  }
+
+  function show(id) {
+    for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== id;
+  }
+
+  function fmt(n) { return n >= 10000 ? (n / 10000).toFixed(1) + "万" : String(n); }
+
+  function favSet() {
+    const a = safeGet(FAV_KEY, []);
+    return new Set(Array.isArray(a) ? a : []);
+  }
+
+  function card(item) {
+    const a = el("a", "card");
+    a.href = "#/d/" + item.i;
+    const img = el("img");
+    img.src = item.p;
+    img.alt = item.n;
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.addEventListener("error", () => { img.style.opacity = ".25"; });
+    const body = el("div", "c-body");
+    const name = el("div", "c-name", item.n);
+    const sub = el("div", "c-sub");
+    const left = el("span", null, [item.y, item.a].filter(Boolean).join(" · ") || "—");
+    const right = el("span", "score", item.s || "");
+    sub.append(left, right);
+    body.append(name, sub);
+    a.append(img, body);
+    return a;
+  }
+
+  function renderGrid(box, items) {
+    box.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    for (const it of items) frag.append(card(it));
+    box.append(frag);
+  }
+
+  function sortedForTab() {
+    const idx = state.index.slice();
+    if (state.tab === "new") {
+      idx.sort((a, b) => String(b.y).localeCompare(String(a.y)) || String(a.n).localeCompare(String(b.n)));
+    } else if (state.tab === "fav") {
+      const favs = favSet();
+      return idx.filter((x) => favs.has(String(x.i)));
+    } else {
+      idx.sort((a, b) => Number(b.s || 0) - Number(a.s || 0) || String(a.n).localeCompare(String(b.n)));
+    }
+    return idx;
+  }
+
+  function renderHome() {
+    show("homeView");
+    const all = sortedForTab();
+    if (state.tab === "fav") {
+      renderGrid($("#grid"), all);
+      $("#moreWrap").hidden = true;
+      if (!all.length) toast("还没有收藏，进详情页点「收藏」");
+      return;
+    }
+    renderGrid($("#grid"), all.slice(0, state.shown));
+    $("#moreWrap").hidden = all.length <= state.shown;
+  }
+
+  function doSearch(q) {
+    const kw = q.trim().toLowerCase();
+    if (!kw) return;
+    const parts = kw.split(/\s+/).filter(Boolean);
+    const hits = state.index.filter((it) => {
+      const hay = (it.n + " " + (it.a || "") + " " + (it.y || "")).toLowerCase();
+      return parts.every((p) => hay.includes(p));
+    });
+    show("searchView");
+    $("#kw").textContent = q;
+    renderGrid($("#searchGrid"), hits.slice(0, 200));
+    $("#searchEmpty").hidden = hits.length > 0;
+  }
+
+  async function fetchJson(url, cache = "force-cache") {
+    const r = await fetch(url, { cache });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    if (url.endsWith(".gz")) {
+      if (typeof DecompressionStream === "undefined") throw new Error("浏览器太旧，请升级 iOS");
+      const text = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text();
+      return JSON.parse(text);
+    }
+    return r.json();
+  }
+
+  async function getDetail(id) {
+    if (state.detail.has(id)) return state.detail.get(id);
+    const d = await fetchJson("data/d/" + id + ".json.gz");
+    state.detail.set(id, d);
+    return d;
+  }
+
+  async function renderDetail(id) {
+    show("detailView");
+    $("#dName").textContent = "加载中";
+    let d;
+    try {
+      d = await getDetail(id);
+    } catch (e) {
+      $("#dName").textContent = "加载失败";
+      toast("详情加载失败，刷新试试");
+      return;
+    }
+    $("#dName").textContent = d.n;
+    $("#dTitle").textContent = d.n;
+    $("#dPic").src = d.p;
+    $("#dPic").alt = d.n;
+    $("#dTags").textContent = [d.y, d.a, d.s ? "评分 " + d.s : "", d.r].filter(Boolean).join(" · ");
+    $("#dBlurb").textContent = d.b || "";
+    $("#dDesc").textContent = (d.c || "").trim();
+    const favBtn = $("#favBtn");
+    const syncFav = () => {
+      const favs = favSet();
+      favBtn.textContent = favs.has(String(d.i)) ? "已收藏" : "收藏";
+    };
+    syncFav();
+    favBtn.onclick = () => {
+      const favs = favSet();
+      if (favs.has(String(d.i))) favs.delete(String(d.i));
+      else favs.add(String(d.i));
+      safeSet(FAV_KEY, [...favs]);
+      syncFav();
+      toast(favs.has(String(d.i)) ? "收藏了" : "取消了");
+    };
+    $("#playFirst").onclick = () => play(d, 0, 0);
+
+    const roads = $("#dRoads");
+    roads.innerHTML = "";
+    d.g.forEach((road, ri) => {
+      roads.append(el("h3", null, "线路 " + (road.s || ri + 1)));
+      const wrap = el("div", "eps");
+      road.e.forEach((ep, ei) => {
+        const b = el("button", "ep", ep.n || String(ei + 1));
+        b.onclick = () => play(d, ri, ei);
+        wrap.append(b);
+      });
+      roads.append(wrap);
+    });
+  }
+
+  function posKey(id, road, ep) { return id + "|" + road + "|" + ep; }
+
+  async function play(d, ri, ei) {
+    show("playerView");
+    const road = d.g[ri] || d.g[0];
+    const ep = road.e[ei] || road.e[0];
+    const v = $("#video");
+    $("#epLabel").textContent = `${d.n} · ${road.s || ""} · 第 ${ep.n || ei + 1} 集`;
+    v.src = ep.u;
+    const k = posKey(d.i, ri, ei);
+    const positions = safeGet(POS_KEY, {});
+    const saved = Number(positions[k] || 0);
+    v.onloadedmetadata = () => {
+      if (saved > 20 && saved < (v.duration || 0) - 15) {
+        v.currentTime = saved;
+        toast("已接着上次看到的位置");
+      }
+      v.play().catch(() => {});
+    };
+    let last = 0;
+    v.ontimeupdate = () => {
+      const now = Date.now();
+      if (now - last < 5000) return;
+      last = now;
+      const all = safeGet(POS_KEY, {});
+      all[k] = v.currentTime;
+      safeSet(POS_KEY, all);
+    };
+    const go = (delta) => {
+      let nr = ri, ne = ei + delta;
+      if (ne >= road.e.length) { nr = ri + 1; ne = 0; }
+      if (ne < 0) { nr = ri - 1; ne = nr >= 0 ? d.g[nr].e.length - 1 : 0; }
+      if (nr < 0) nr = 0, ne = 0;
+      if (nr < d.g.length) play(d, nr, ne);
+      else toast("已经是最后一集了");
+    };
+    $("#nextEp").onclick = () => go(1);
+    $("#prevEp").onclick = () => go(-1);
+
+    const list = $("#playerEps");
+    list.innerHTML = "";
+    road.e.forEach((e, i) => {
+      const b = el("button", "ep" + (i === ei ? " now" : ""), e.n || String(i + 1));
+      b.onclick = () => play(d, ri, i);
+      list.append(b);
+    });
+    v.onended = () => go(1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function route() {
+    const h = location.hash.replace(/^#\/?/, "");
+    const [, kind, a, b] = h.match(/^(?:(s|d|p)\/(.*)$)?/) || [];
+    if (!kind) {
+      renderHome();
+      return;
+    }
+    if (kind === "s") { doSearch(decodeURIComponent(a || "")); $("#q").value = decodeURIComponent(a || ""); return; }
+    if (kind === "d") { renderDetail(a); return; }
+    if (kind === "p") {
+      const [id, ri] = a.split(".");
+      getDetail(id).then((d) => play(d, Number(ri) || 0, 0)).catch(() => toast("打不开这一集"));
+    }
+  }
+
+  async function boot() {
+    try {
+      const [idx, meta] = await Promise.all([
+        fetchJson("data/index.json.gz", "no-cache"),
+        fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null),
+      ]);
+      state.index = Array.isArray(idx) ? idx : [];
+      state.meta = meta;
+      if (meta) $("#metaLine").textContent = `共 ${meta.count} 部 · 更新于 ${meta.updated}`;
+    } catch (e) {
+      toast("目录加载失败，请刷新");
+      return;
+    }
+    $("#searchForm").onsubmit = (ev) => {
+      ev.preventDefault();
+      const q = $("#q").value.trim();
+      if (q) location.hash = "#/s/" + encodeURIComponent(q);
+    };
+    $("#tabs").onclick = (ev) => {
+      const t = ev.target.closest(".tab");
+      if (!t) return;
+      state.tab = t.dataset.tab;
+      state.shown = PAGE;
+      for (const x of document.querySelectorAll(".tab")) x.classList.toggle("active", x === t);
+      renderHome();
+    };
+    $("#moreBtn").onclick = () => {
+      state.shown += PAGE * 2;
+      renderHome();
+    };
+    window.addEventListener("hashchange", route);
+    route();
+  }
+
+  boot();
+})();

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="鱼鱼看番">
+<meta name="theme-color" content="#0b0e14">
+<title>鱼鱼看番</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/"><span class="logo">鱼</span><span class="brand-t">鱼鱼看番</span></a>
+  <form class="search" id="searchForm" role="search">
+    <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="搜番名，比如 进击的巨人" enterkeyhint="search">
+    <button type="submit" aria-label="搜索">搜</button>
+  </form>
+</header>
+
+<main id="view">
+  <section id="homeView" class="view">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="hot">热门</button>
+      <button class="tab" data-tab="new">最新</button>
+      <button class="tab" data-tab="fav">收藏</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="more" id="moreWrap"><button id="moreBtn" class="ghost">加载更多</button></div>
+  </section>
+
+  <section id="searchView" class="view" hidden>
+    <p class="crumb"><a href="#/">首页</a> / 搜索 <b id="kw"></b></p>
+    <div class="grid" id="searchGrid"></div>
+    <p class="empty" id="searchEmpty" hidden>没找到，换个关键词试试</p>
+  </section>
+
+  <section id="detailView" class="view" hidden>
+    <p class="crumb"><a href="#/">首页</a> / <span id="dName"></span></p>
+    <div class="hero">
+      <img id="dPic" alt="" loading="lazy">
+      <div class="hero-meta">
+        <h1 id="dTitle"></h1>
+        <p class="tags" id="dTags"></p>
+        <p class="blurb" id="dBlurb"></p>
+        <div class="actions">
+          <button id="playFirst" class="primary">开始看</button>
+          <button id="favBtn" class="ghost">收藏</button>
+        </div>
+      </div>
+    </div>
+    <p class="desc" id="dDesc"></p>
+    <div class="roads" id="dRoads"></div>
+  </section>
+
+  <section id="playerView" class="view" hidden>
+    <div class="player-wrap">
+      <video id="video" controls playsinline webkit-playsinline preload="metadata"></video>
+      <div class="player-bar">
+        <button id="prevEp" class="ghost">上一集</button>
+        <span id="epLabel" class="ep-label"></span>
+        <button id="nextEp" class="ghost">下一集</button>
+      </div>
+      <div class="player-eps" id="playerEps"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>数据每 6 小时更新一次 · 视频来自第三方站点，仅供学习交流，请支持正版</p>
+  <p id="metaLine"></p>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
