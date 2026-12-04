@@ -19,6 +19,19 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
   };
 
+  // 本地缓存：老 iPad 每次导航都重新下载+解压 188KB 索引很贵，命中缓存直接跳过网络
+  const CACHE_PREFIX = "yykf.c.";
+  function cacheGet(key, ttlMs) {
+    try {
+      const o = JSON.parse(localStorage.getItem(CACHE_PREFIX + key));
+      if (o && Date.now() - o.t < ttlMs) return o.v;
+    } catch {}
+    return undefined;
+  }
+  function cacheSet(key, v) {
+    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), v })); } catch {}
+  }
+
   let toastTimer;
   function toast(msg) {
     const t = $("#toast");
@@ -47,6 +60,9 @@
     img.alt = item.n;
     img.loading = "lazy";
     img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    img.setAttribute("width", "132");
+    img.setAttribute("height", "176");
     img.addEventListener("error", () => { img.style.opacity = ".25"; });
     const body = el("div", "c-body");
     const name = el("div", "c-name", item.n);
@@ -107,14 +123,21 @@
   }
 
   async function fetchJson(url, cache = "force-cache") {
+    const ttl = url.indexOf("index.json.gz") >= 0 ? 6 * 3600e3 : 30 * 864e5;
+    const hit = cacheGet(url, ttl);
+    if (hit !== undefined) return hit;
     const r = await fetch(url, { cache });
     if (!r.ok) throw new Error("HTTP " + r.status);
     if (url.endsWith(".gz")) {
       if (typeof DecompressionStream === "undefined") throw new Error("浏览器太旧，请升级 iOS");
       const text = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text();
-      return JSON.parse(text);
+      const data = JSON.parse(text);
+      cacheSet(url, data);
+      return data;
     }
-    return r.json();
+    const data = await r.json();
+    cacheSet(url, data);
+    return data;
   }
 
   async function getDetail(id) {
@@ -180,15 +203,20 @@
     const ep = road.e[ei] || road.e[0];
     const v = $("#video");
     $("#epLabel").textContent = `${d.n} · ${road.s || ""} · 第 ${ep.n || ei + 1} 集`;
+    v.preload = "none";
+    v.poster = d.p || "";
     v.src = ep.u;
     const k = posKey(d.i, ri, ei);
     const positions = safeGet(POS_KEY, {});
     const saved = Number(positions[k] || 0);
     v.onloadedmetadata = () => {
       if (saved > 20 && saved < (v.duration || 0) - 15) {
-        v.currentTime = saved;
+        try { v.currentTime = saved; } catch {}
         toast("已接着上次看到的位置");
       }
+    };
+    v.oncanplay = () => {
+      v.oncanplay = null;
       v.play().catch(() => {});
     };
     let last = 0;

@@ -18,8 +18,7 @@ input{font:inherit}
   position:sticky;top:0;z-index:20;
   display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   padding:calc(10px + var(--safe-t)) 14px 10px;
-  background:linear-gradient(180deg,rgba(11,14,20,.98),rgba(11,14,20,.86));
-  backdrop-filter:saturate(160%) blur(14px);
+  background:rgba(11,14,20,.94);
   border-bottom:1px solid var(--line);
 }
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.5px}
@@ -55,6 +54,7 @@ main{padding:14px 14px 0}
 .card{
   background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;
   display:flex;flex-direction:column;
+  content-visibility:auto;contain-intrinsic-size:auto 210px;
 }
 .card img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#0d1119;display:block}
 .card .c-body{padding:8px 9px 10px}
