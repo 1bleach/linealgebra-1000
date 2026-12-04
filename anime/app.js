@@ -77,7 +77,12 @@
   function renderGrid(box, items) {
     box.innerHTML = "";
     const frag = document.createDocumentFragment();
-    for (const it of items) frag.append(card(it));
+    items.forEach((it, i) => {
+      const c = card(it);
+      const img = c.querySelector("img");
+      if (img) img.fetchPriority = i < 5 ? "high" : "low";
+      frag.append(c);
+    });
     box.append(frag);
   }
 
@@ -119,6 +124,18 @@
     $("#kw").textContent = q;
     renderGrid($("#searchGrid"), hits.slice(0, 200));
     $("#searchEmpty").hidden = hits.length > 0;
+  }
+
+  // 索引存成数组行（体积小、解析快），这里补回对象形状
+  const IDX_KEYS = ["i", "n", "p", "y", "a", "s", "r", "e", "t"];
+  function normIndex(rows) {
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r) => {
+      if (!Array.isArray(r)) return r;
+      const o = {};
+      for (let k = 0; k < IDX_KEYS.length; k++) o[IDX_KEYS[k]] = r[k] == null ? "" : r[k];
+      return o;
+    });
   }
 
   async function fetchJson(url, cache = "force-cache") {
@@ -203,7 +220,7 @@
     const ep = road.e[ei] || road.e[0];
     const v = $("#video");
     $("#epLabel").textContent = `${d.n} · ${roadName(road, ri)} · 第 ${ep.n || ei + 1} 集`;
-    v.preload = "none";
+    v.preload = "metadata";
     v.poster = d.p || "";
     v.src = ep.u;
     const k = posKey(d.i, ri, ei);
@@ -271,7 +288,7 @@
         fetchJson("data/index.json.gz", "no-cache"),
         fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null),
       ]);
-      state.index = Array.isArray(idx) ? idx : [];
+      state.index = normIndex(idx);
       state.meta = meta;
       if (meta) $("#metaLine").textContent = `共 ${meta.count} 部 · 更新于 ${meta.updated}`;
     } catch (e) {
@@ -299,5 +316,6 @@
     route();
   }
 
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   boot();
 })();
